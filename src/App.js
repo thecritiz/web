@@ -12,8 +12,12 @@ function App() {
   };
 
   if (!session) {
+    // A shared invite link (?room=…) changes the entry copy from "start a
+    // hangout" to "join your friends" — the link is the whole onboarding.
+    const hasInvite = Boolean(new URLSearchParams(window.location.search).get("room"));
     return (
       <AuthPage
+        hasInvite={hasInvite}
         onAuth={(s) => {
           saveSession(s);
           setSession(s);

@@ -1,8 +1,10 @@
 import React, { useRef, useState, useEffect, useCallback } from "react";
 import { io } from "socket.io-client";
 import CameraGridUI from "./CameraGridUI";
+import Lobby from "./Lobby";
 import Broadcaster from "../lib/broadcaster";
 import { SERVER_URL, createRoom } from "../auth";
+import { getHerds, addHerd, newHerdKey, herdInviteUrl } from "../herds";
 
 // Drover (ABR broadcast server) base URL, e.g. http://localhost:8000.
 // Go Live is hidden entirely when unset. ws(s):// for ingest and http(s)://
@@ -106,8 +108,7 @@ async function configureVideoSender(sender) {
   }
 }
 
-function preferVideoCodecs(pc, sender) {
-  const transceiver = pc.getTransceivers().find((t) => t.sender === sender);
+function preferVideoCodecs(transceiver) {
   if (!transceiver || typeof transceiver.setCodecPreferences !== "function") return;
   const caps = RTCRtpSender.getCapabilities("video");
   if (!caps) return;
@@ -121,6 +122,8 @@ function preferVideoCodecs(pc, sender) {
 export default function CameraGridController({ user, onLogout }) {
   const socketRef = useRef(null);
   const peersRef = useRef({});
+  const remoteStreamsRef = useRef({}); // peerId -> MediaStream assembled from incoming tracks
+  const sendersRef = useRef({}); // peerId -> { video: RTCRtpSender, audio: RTCRtpSender }
   const localStreamRef = useRef(null);
   const broadcasterRef = useRef(null);
 
@@ -131,12 +134,19 @@ export default function CameraGridController({ user, onLogout }) {
   const [room, setRoom] = useState(
     () => new URLSearchParams(window.location.search).get("room")?.trim() || ""
   );
+  // Ambient presence: the herds you belong to, and the latest "who's around"
+  // roster for each (keyed by herd). Rosters stream in over Socket.IO.
+  const [herds, setHerds] = useState(getHerds);
+  const [rosters, setRosters] = useState({}); // herdKey -> { around, live, code, inSession }
+  const activeHerdRef = useRef(null); // herd of the session we're currently in, for presence
   const [roomError, setRoomError] = useState("");
   const [creating, setCreating] = useState(false);
   const [joined, setJoined] = useState(false);
   const [cameraStarted, setCameraStarted] = useState(false);
-  const [camOn, setCamOn] = useState(true);
-  const [micOn, setMicOn] = useState(true);
+  // Camera/mic are OFF by default — you join as presence first and turn them on
+  // when you want. These flip true when startCamera succeeds.
+  const [camOn, setCamOn] = useState(false);
+  const [micOn, setMicOn] = useState(false);
   const [liveState, setLiveState] = useState("idle"); // idle | connecting | live | error
   const [sharing, setSharing] = useState(false);
   const [messages, setMessages] = useState([]); // [{from, username, text, ts}]
@@ -152,21 +162,32 @@ export default function CameraGridController({ user, onLogout }) {
 
   // --- WebRTC Logic ---
 
+  // Remember a peer's audio/video senders and attach whatever local tracks we
+  // currently have. Senders exist even when our camera is off (the transceivers
+  // are sendrecv with a null track), so turning the camera on later is just a
+  // replaceTrack — no renegotiation, exactly like the screen-share swap.
+  const registerSenders = useCallback((peerId, videoTx, audioTx) => {
+    sendersRef.current[peerId] = { video: videoTx?.sender || null, audio: audioTx?.sender || null };
+    const stream = localStreamRef.current;
+    if (videoTx) {
+      preferVideoCodecs(videoTx);
+      const vTrack = stream?.getVideoTracks()[0];
+      if (vTrack) {
+        videoTx.sender.replaceTrack(vTrack).catch((e) => console.warn("replaceTrack(video) failed:", e));
+        configureVideoSender(videoTx.sender);
+      }
+    }
+    if (audioTx) {
+      const aTrack = stream?.getAudioTracks()[0];
+      if (aTrack) audioTx.sender.replaceTrack(aTrack).catch((e) => console.warn("replaceTrack(audio) failed:", e));
+    }
+  }, []);
+
   const createPeerConnection = useCallback(async (peerId, isInitiator) => {
     if (peersRef.current[peerId]) return peersRef.current[peerId];
 
     const pc = new RTCPeerConnection(ICE_CONFIG);
     peersRef.current[peerId] = pc;
-
-    if (localStreamRef.current) {
-      localStreamRef.current.getTracks().forEach((track) => {
-        const sender = pc.addTrack(track, localStreamRef.current);
-        if (track.kind === "video") {
-          preferVideoCodecs(pc, sender);
-          configureVideoSender(sender);
-        }
-      });
-    }
 
     pc.onicecandidate = (e) => {
       if (e.candidate && socketRef.current) {
@@ -174,14 +195,29 @@ export default function CameraGridController({ user, onLogout }) {
       }
     };
 
+    // Assemble incoming tracks into one MediaStream per peer. We deliberately
+    // don't use e.streams[0] — it's empty on the replaceTrack path — so a peer
+    // who turns their camera on mid-call shows up the same as one who had it on
+    // from the start.
     pc.ontrack = (e) => {
-      const remoteStream = e.streams[0];
+      let rs = remoteStreamsRef.current[peerId];
+      if (!rs) {
+        rs = new MediaStream();
+        remoteStreamsRef.current[peerId] = rs;
+      }
+      if (!rs.getTracks().includes(e.track)) rs.addTrack(e.track);
       setRemoteStreams((prev) =>
-        prev.find((p) => p.id === peerId) ? prev : [...prev, { id: peerId, stream: remoteStream }]
+        prev.find((p) => p.id === peerId) ? [...prev] : [...prev, { id: peerId, stream: rs }]
       );
     };
 
+    // The initiator declares the media shape (one sendrecv audio + video); the
+    // answerer adopts it from the remote offer (handleReceiveOffer) so we never
+    // get duplicate m-lines.
     if (isInitiator) {
+      const videoTx = pc.addTransceiver("video", { direction: "sendrecv" });
+      const audioTx = pc.addTransceiver("audio", { direction: "sendrecv" });
+      registerSenders(peerId, videoTx, audioTx);
       try {
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
@@ -192,7 +228,7 @@ export default function CameraGridController({ user, onLogout }) {
     }
 
     return pc;
-  }, []);
+  }, [registerSenders]);
 
   // Payload is [{ id, username }] now that the signaling server authenticates
   // sockets and knows display names.
@@ -212,10 +248,16 @@ export default function CameraGridController({ user, onLogout }) {
     const pc = peersRef.current[from];
     if (!pc) return;
     await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+    // setRemoteDescription created the transceivers from the offer. Find them
+    // by kind, stash the senders, and attach our local tracks before answering.
+    const txs = pc.getTransceivers();
+    const videoTx = txs.find((t) => (t.receiver?.track?.kind || t.sender?.track?.kind) === "video");
+    const audioTx = txs.find((t) => (t.receiver?.track?.kind || t.sender?.track?.kind) === "audio");
+    registerSenders(from, videoTx, audioTx);
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
     socketRef.current.emit("answer", { to: from, sdp: answer });
-  }, [createPeerConnection]);
+  }, [createPeerConnection, registerSenders]);
 
   const handleReceiveAnswer = useCallback(async ({ from, sdp }) => {
     const pc = peersRef.current[from];
@@ -260,6 +302,12 @@ export default function CameraGridController({ user, onLogout }) {
     socketRef.current.on("answer", handleReceiveAnswer);
     socketRef.current.on("candidate", handleNewCandidate);
 
+    // Ambient presence roster for one of our herds — who's around, and whether
+    // a live session is going (with its join code).
+    socketRef.current.on("presence:roster", (r) => {
+      if (r && r.herd) setRosters((prev) => ({ ...prev, [r.herd]: r }));
+    });
+
     // The new joiner initiates the WebRTC handshake (see users/offer flow),
     // so this event only carries their display name for the UI.
     socketRef.current.on("user-joined", ({ id, username }) => {
@@ -290,6 +338,8 @@ export default function CameraGridController({ user, onLogout }) {
       const pc = peersRef.current[id];
       if (pc) pc.close();
       delete peersRef.current[id];
+      delete remoteStreamsRef.current[id];
+      delete sendersRef.current[id];
       setRemoteStreams((prev) => prev.filter((p) => p.id !== id));
       setPresenterId((prev) => (prev === id ? null : prev));
       setUsernames((prev) => {
@@ -305,12 +355,15 @@ export default function CameraGridController({ user, onLogout }) {
       }
       Object.values(peersRef.current).forEach((pc) => pc && pc.close());
       peersRef.current = {};
+      remoteStreamsRef.current = {};
+      sendersRef.current = {};
     };
   }, [handleUsers, handleReceiveOffer, handleReceiveAnswer, handleNewCandidate, user.token, onLogout]);
 
   // --- Local Media Controls ---
 
   const startCamera = async () => {
+    if (localStreamRef.current) return; // already live
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: VIDEO_CONSTRAINTS,
@@ -321,21 +374,41 @@ export default function CameraGridController({ user, onLogout }) {
       localStreamRef.current = stream;
       setLocalStream(stream);
       setCameraStarted(true);
+      setCamOn(true);
+      setMicOn(true);
+
+      // Push our new tracks into every peer we're already connected to. The
+      // senders already exist (sendrecv transceivers created at join), so this
+      // starts sending without renegotiation — others see us appear instantly.
+      const vTrack = stream.getVideoTracks()[0] || null;
+      const aTrack = stream.getAudioTracks()[0] || null;
+      await Promise.all(
+        Object.values(sendersRef.current).map(async (s) => {
+          try {
+            if (s.video && vTrack) { await s.video.replaceTrack(vTrack); configureVideoSender(s.video); }
+            if (s.audio && aTrack) await s.audio.replaceTrack(aTrack);
+          } catch (err) {
+            console.warn("replaceTrack on camera start failed:", err);
+          }
+        })
+      );
     } catch (err) {
       console.error("getUserMedia error:", err.name, err.message);
       alert(`Camera error: ${err.message}`);
     }
   };
 
+  // With no media yet, tapping cam or mic is the gesture that turns the camera
+  // on (gets both tracks). Afterwards each toggle just flips track.enabled.
   const toggleCam = () => {
-    if (!localStreamRef.current) return;
+    if (!localStreamRef.current) { startCamera(); return; }
     const enabled = !camOn;
     localStreamRef.current.getVideoTracks().forEach((t) => (t.enabled = enabled));
     setCamOn(enabled);
   };
 
   const toggleMic = () => {
-    if (!localStreamRef.current) return;
+    if (!localStreamRef.current) { startCamera(); return; }
     const enabled = !micOn;
     localStreamRef.current.getAudioTracks().forEach((t) => (t.enabled = enabled));
     setMicOn(enabled);
@@ -348,10 +421,9 @@ export default function CameraGridController({ user, onLogout }) {
 
   const replaceOutgoingVideoTrack = async (nextTrack) => {
     await Promise.all(
-      Object.values(peersRef.current).map(async (pc) => {
-        const sender = pc.getSenders().find((s) => s.track && s.track.kind === "video");
-        if (sender) {
-          try { await sender.replaceTrack(nextTrack); } catch (err) { console.warn("replaceTrack failed:", err); }
+      Object.values(sendersRef.current).map(async (s) => {
+        if (s.video) {
+          try { await s.video.replaceTrack(nextTrack); } catch (err) { console.warn("replaceTrack failed:", err); }
         }
       })
     );
@@ -368,14 +440,9 @@ export default function CameraGridController({ user, onLogout }) {
       stream.removeTrack(screenTrack);
       if (camTrack) stream.addTrack(camTrack);
     }
-    await Promise.all(
-      Object.values(peersRef.current).map(async (pc) => {
-        const sender = pc.getSenders().find((s) => s.track === screenTrack || (s.track && s.track.kind === "video"));
-        if (sender) {
-          try { await sender.replaceTrack(camTrack || null); } catch (err) { console.warn("replaceTrack failed:", err); }
-        }
-      })
-    );
+    // Swap the outgoing video back to the camera track (or null if the camera
+    // is off), via the same stored senders used everywhere else.
+    await replaceOutgoingVideoTrack(camTrack || null);
     screenTrackRef.current = null;
     cameraTrackRef.current = null;
     setCameraPreview(null);
@@ -434,29 +501,91 @@ export default function CameraGridController({ user, onLogout }) {
       const { code } = await createRoom(user.token);
       setRoom(code);
       syncRoomToUrl(code);
+      return code;
     } catch (err) {
       setRoomError(err.message);
+      return null;
     } finally {
       setCreating(false);
     }
   };
 
-  const joinRoom = () => {
+  // Join a room. Camera is NOT required — you drop in as presence and can turn
+  // your camera on whenever. Accepts an explicit code so callers (start-hangout,
+  // one-tap link) don't race React's async setRoom.
+  const joinRoom = (codeArg, herdArg) => {
     setRoomError("");
-    if (!cameraStarted) {
-      setRoomError("Start your camera before joining.");
-      return;
-    }
-    const code = room.trim();
+    const code = (typeof codeArg === "string" ? codeArg : room).trim();
     if (!code) {
-      setRoomError("Paste an invite code, or create a new room.");
+      setRoomError("No room yet — start a hangout or open an invite link.");
       return;
     }
+    if (!socketRef.current) return;
+    activeHerdRef.current = herdArg || null;
+    setRoom(code);
     syncRoomToUrl(code);
-    socketRef.current.emit("join-room", code);
+    // Tagging the join with a herd lights up that herd's ambient presence.
+    socketRef.current.emit("join-room", herdArg ? { code, herd: herdArg } : code);
     setMessages([]);
     setJoined(true);
   };
+
+  // One tap: mint a fresh room and drop straight in (no herd — ephemeral).
+  const startHangout = async () => {
+    const code = await newRoom();
+    if (code) joinRoom(code);
+  };
+
+  // Create a persistent herd (remembered locally; share its invite link).
+  const createHerd = () => {
+    const herd = { key: newHerdKey(), name: `${user.username}'s herd` };
+    setHerds(addHerd(herd));
+    return herd;
+  };
+
+  // Start a live session for a herd: mint a room code and drop in tagged with
+  // the herd, so everyone around sees it light up and can join.
+  const startHerdSession = async (herd) => {
+    const code = await newRoom();
+    if (code) joinRoom(code, herd.key);
+  };
+
+  // Drop into a herd's already-live session.
+  const joinHerdSession = (herd) => {
+    const r = rosters[herd.key];
+    if (r?.live && r.code) joinRoom(r.code, herd.key);
+  };
+
+  // One-tap invite links: as soon as the socket is connected, if the URL
+  // carried ?room=<code>, join it automatically — the link is the onboarding.
+  const autoJoinedRef = useRef(false);
+  useEffect(() => {
+    if (!userId || joined || autoJoinedRef.current) return;
+    const urlRoom = new URLSearchParams(window.location.search).get("room")?.trim();
+    if (urlRoom) {
+      autoJoinedRef.current = true;
+      joinRoom(urlRoom);
+    }
+    // Keyed off connection state; joinRoom is a stable plain closure.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, joined]);
+
+  // A herd invite link (?herd=<key>&h=<name>) adds you to that herd on open.
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const key = p.get("herd")?.trim();
+    if (key) {
+      const name = p.get("h")?.trim() || "Shared herd";
+      setHerds(addHerd({ key, name }));
+    }
+  }, []);
+
+  // Keep the server's presence roster in sync with our herd list — re-sent on
+  // (re)connect and whenever the list changes. This is what makes us "around".
+  useEffect(() => {
+    if (!userId || !socketRef.current) return;
+    socketRef.current.emit("presence:join", { herds: herds.map((h) => h.key) });
+  }, [herds, userId]);
 
   // --- Go Live (director mode) ---
   // This client composites the whole call and pushes one stream to drover,
@@ -496,14 +625,37 @@ export default function CameraGridController({ user, onLogout }) {
     if (sharing) stopScreenShare();
     Object.values(peersRef.current).forEach((pc) => pc && pc.close());
     peersRef.current = {};
+    remoteStreamsRef.current = {};
+    sendersRef.current = {};
     setRemoteStreams([]);
     setMessages([]);
     setPresenterId(null);
+    activeHerdRef.current = null;
     socketRef.current.emit("leave-room");
     setJoined(false);
   };
 
   const watchUrl = joined && DROVER_URL ? `${DROVER_URL}/watch.html?key=${streamKeyForRoom(room.trim())}` : null;
+
+  // Not in a call → the ambient lobby ("who's around"). This is the home
+  // surface now, not a meeting screen you have to be invited into.
+  if (!joined) {
+    return (
+      <Lobby
+        username={user.username}
+        onLogout={onLogout}
+        herds={herds}
+        rosters={rosters}
+        onCreateHerd={createHerd}
+        onStartSession={startHerdSession}
+        onJoinSession={joinHerdSession}
+        onQuickHangout={startHangout}
+        inviteUrl={herdInviteUrl}
+        roomError={roomError}
+        creating={creating}
+      />
+    );
+  }
 
   return (
     <CameraGridUI
@@ -519,6 +671,7 @@ export default function CameraGridController({ user, onLogout }) {
       roomError={roomError}
       creating={creating}
       newRoom={newRoom}
+      startHangout={startHangout}
       shareUrl={room ? `${window.location.origin}/?room=${room}` : null}
       joined={joined}
       cameraStarted={cameraStarted}

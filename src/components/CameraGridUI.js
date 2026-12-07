@@ -631,11 +631,10 @@ export default function CameraGridUI({
   setRoom,
   roomError,
   creating = false,
-  newRoom,
+  startHangout,
   shareUrl,
   joined,
   cameraStarted,
-  startCamera,
   joinRoom,
   leaveRoom,
   camOn = true,
@@ -828,47 +827,44 @@ export default function CameraGridUI({
           </div>
         </div>
 
-        {/* ── Join bar ── */}
+        {/* ── Join bar ──
+             Friction-first: one tap starts a hangout; a shared link auto-joins
+             (handled upstream), so the code field is just a fallback. Camera is
+             optional and lives in the bottom bar — you never need it to get in. */}
         <div className="m-join">
-          <button className="m-btn cam" onClick={startCamera} disabled={cameraStarted}>
-            {Icon.vidStart}
-            {cameraStarted ? "Cam on" : "Start cam"}
-          </button>
-
-          <div className="m-field">
-            <span className="m-flabel">Invite code</span>
-            <input
-              className="m-input"
-              value={room}
-              onChange={e => setRoom(e.target.value)}
-              placeholder="paste a code, or create one →"
-              disabled={joined}
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="off"
-            />
-          </div>
-
-          {!joined && (
-            <button className="m-btn" onClick={newRoom} disabled={creating} title="Create a fresh, private room">
-              {Icon.plus} {creating ? "…" : "New room"}
-            </button>
-          )}
-
           {!joined ? (
-            <button className="m-btn join" onClick={joinRoom} disabled={!cameraStarted}>
-              {Icon.join} Join
-            </button>
-          ) : (
-            <button className="m-btn lv" onClick={leaveRoom}>
-              {Icon.leave} Leave
-            </button>
-          )}
+            <>
+              <button className="m-btn join" onClick={startHangout} disabled={creating}>
+                {Icon.plus} {creating ? "Starting…" : "Start a hangout"}
+              </button>
 
-          {shareUrl && (
-            <button className="m-btn" onClick={copyLink} title={shareUrl}>
-              {Icon.link} {copied ? "Copied ✓" : "Copy invite"}
-            </button>
+              <div className="m-field">
+                <span className="m-flabel">Have an invite code?</span>
+                <input
+                  className="m-input"
+                  value={room}
+                  onChange={e => setRoom(e.target.value)}
+                  placeholder="paste it here"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                />
+              </div>
+              <button className="m-btn" onClick={() => joinRoom()} disabled={!room.trim()}>
+                {Icon.join} Join
+              </button>
+            </>
+          ) : (
+            <>
+              {shareUrl && (
+                <button className="m-btn join" onClick={copyLink} title={shareUrl}>
+                  {Icon.link} {copied ? "Link copied ✓" : "Copy invite link"}
+                </button>
+              )}
+              <button className="m-btn lv" onClick={leaveRoom}>
+                {Icon.leave} Leave
+              </button>
+            </>
           )}
 
           {joined && canGoLive && (
@@ -924,7 +920,9 @@ export default function CameraGridUI({
                 <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" opacity="0.2">
                   <path d="M15 10l4.553-2.276A1 1 0 0121 8.723v6.554a1 1 0 01-1.447.894L15 14M3 8a2 2 0 012-2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8z"/>
                 </svg>
-                <p>{joined ? "Waiting for others to join…" : "Join a room to start your meeting"}</p>
+                <p>{joined
+                  ? "You're in. Share the invite link to bring your people — and turn your camera on whenever you like."
+                  : "Start a hangout, or open a friend's invite link."}</p>
               </div>
             )}
 

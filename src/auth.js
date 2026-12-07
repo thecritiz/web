@@ -44,6 +44,10 @@ async function post(path, body) {
 export const signup = (username, password) => post("/auth/signup", { username, password });
 export const login = (username, password) => post("/auth/login", { username, password });
 
+// Guest sign-in — just a display name, no account. Returns { token, username,
+// guest }. This is the default front door; accounts are the opt-in upgrade.
+export const guest = (displayName) => post("/auth/guest", { displayName });
+
 // Mint a signed room code (authed). The code is the capability others need to
 // join; share it as a link. Returns { code }.
 export async function createRoom(token) {
