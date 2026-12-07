@@ -7,16 +7,11 @@
 import { useState } from "react";
 
 const css = `
-  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-
   .l, .l * { box-sizing: border-box; margin: 0; padding: 0; }
   .l {
-    --bg: #0d0f14; --surf: #151820; --surf2: #1c202c; --surf3: #232738;
-    --bdr: rgba(255,255,255,0.06); --bdr2: rgba(255,255,255,0.13);
-    --accent: #6c8fff; --accent2: #a78bfa; --green: #34d399; --red: #f87171;
-    --t1: rgba(255,255,255,0.93); --t2: rgba(255,255,255,0.50); --t3: rgba(255,255,255,0.28);
-    --sans: 'Plus Jakarta Sans', system-ui, sans-serif;
-    font-family: var(--sans); background: var(--bg); color: var(--t1);
+    font-family: var(--sans);
+    background: radial-gradient(1100px 580px at 50% -10%, rgba(231,185,128,0.08), transparent 60%), var(--bg);
+    color: var(--t1);
     width: 100%; min-height: 100dvh; display: flex; flex-direction: column;
     overscroll-behavior: none; -webkit-tap-highlight-color: transparent;
   }
@@ -29,9 +24,10 @@ const css = `
   .l-logo { display: flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 700; letter-spacing: -0.3px; }
   .l-logo-icon {
     width: 30px; height: 30px; border-radius: 9px;
-    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    background: linear-gradient(135deg, var(--gold), var(--gold2));
     display: flex; align-items: center; justify-content: center;
   }
+  .l-logo-icon svg, .l-empty-icon svg { fill: var(--gold-ink); }
   .l-user { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--t2); }
   .l-logout {
     width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
@@ -54,9 +50,9 @@ const css = `
     padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 12px;
     transition: border-color 0.2s;
   }
-  .l-card.live { border-color: rgba(52,211,153,0.4); box-shadow: 0 0 0 1px rgba(52,211,153,0.15), 0 10px 30px rgba(52,211,153,0.07); }
+  .l-card.live { border-color: rgba(147,197,140,0.42); box-shadow: 0 0 0 1px rgba(147,197,140,0.16), 0 14px 36px rgba(147,197,140,0.08); }
   .l-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-  .l-name { font-size: 16px; font-weight: 700; letter-spacing: -0.2px; }
+  .l-name { font-family: var(--serif); font-size: 19px; font-weight: 600; letter-spacing: -0.2px; }
   .l-state { font-size: 12px; font-weight: 500; color: var(--t2); margin-top: 3px; display: flex; align-items: center; gap: 6px; }
   .l-livedot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: lblink 1.6s ease-in-out infinite; flex-shrink: 0; }
 
@@ -81,8 +77,8 @@ const css = `
   .l-btn:active:not(:disabled) { transform: scale(0.98); }
   .l-btn:disabled { opacity: 0.4; pointer-events: none; }
   .l-btn svg { width: 16px; height: 16px; }
-  .l-btn.join { background: linear-gradient(135deg, var(--green), #10b981); border: none; color: #04120c; }
-  .l-btn.start { background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; color: #fff; }
+  .l-btn.join { background: linear-gradient(135deg, var(--green), var(--teal)); border: none; color: #06130D; }
+  .l-btn.start { background: linear-gradient(135deg, var(--gold), var(--gold2)); border: none; color: var(--gold-ink); }
   .l-btn.ghost { flex: 0 0 auto; min-width: 0; padding: 12px 14px; color: var(--t2); }
 
   .l-new {
@@ -97,12 +93,12 @@ const css = `
   /* ── Empty state ── */
   .l-empty { text-align: center; padding: 36px 20px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
   .l-empty-icon {
-    width: 64px; height: 64px; border-radius: 20px;
-    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    width: 66px; height: 66px; border-radius: 20px;
+    background: linear-gradient(135deg, var(--gold), var(--gold2));
     display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 12px 36px rgba(108,143,255,0.3);
+    box-shadow: var(--sh-gold);
   }
-  .l-empty h2 { font-size: 21px; font-weight: 800; letter-spacing: -0.5px; }
+  .l-empty h2 { font-family: var(--serif); font-size: 25px; font-weight: 600; letter-spacing: -0.3px; }
   .l-empty p { font-size: 14px; color: var(--t2); line-height: 1.6; max-width: 320px; }
 
   .l-quiet { text-align: center; font-size: 12.5px; color: var(--t3); margin-top: 8px; }

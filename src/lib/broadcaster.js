@@ -130,7 +130,7 @@ export default class Broadcaster {
 
   _draw() {
     const ctx = this.ctx;
-    ctx.fillStyle = "#0d0f14";
+    ctx.fillStyle = "#100C0A";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
     const feeds = (this.order || []).map((k) => this.videos.get(k)).filter((v) => v && v.readyState >= 2);

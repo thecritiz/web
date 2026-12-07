@@ -1,13 +1,56 @@
+/* ──────────────────────────────────────────────────────────────────────────
+ * Herd design tokens — one warm "golden hour" system shared by every screen.
+ * Direction (from 2026 premium-UI research): cold clinical dark mode is dated;
+ * use a deep *warm* near-black base, a single amber-gold signature accent, a
+ * soft sage for presence, and warm gradients used sparingly for depth. A soft
+ * serif (Fraunces) carries welcoming headlines; Plus Jakarta Sans does the UI.
+ * ────────────────────────────────────────────────────────────────────────── */
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+  /* Surfaces — warm charcoals, not cold navy */
+  --bg:     #100C0A;
+  --surf:   #19130F;
+  --surf2:  #231B15;
+  --surf3:  #2E241C;
+  --bdr:    rgba(255,238,224,0.07);
+  --bdr2:   rgba(255,238,224,0.14);
+
+  /* Signature: amber-gold. Legacy --accent/--accent2 alias to it so existing
+     gradients and focus rings warm up automatically. */
+  --gold:     #E7B980;
+  --gold2:    #D79355;
+  --gold-ink: #241607; /* readable text on gold surfaces */
+  --accent:   #E7B980;
+  --accent2:  #D79355;
+
+  /* Cool counterpoints, used sparingly to keep the warmth sharp */
+  --green: #93C58C;  /* sage — "around" / online */
+  --teal:  #6FB6A6;
+  --red:   #E88A77;  /* warm coral — leave / off */
+
+  /* Warm-tinted neutrals for text */
+  --t1: #F5EDE3;
+  --t2: rgba(245,237,227,0.56);
+  --t3: rgba(245,237,227,0.30);
+
+  --sans:  'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+
+  /* Elevation — warm-tinted so shadows feel like lamplight, not ink */
+  --sh-card: 0 20px 60px rgba(10,5,0,0.55);
+  --sh-gold: 0 10px 30px rgba(231,185,128,0.22);
+}
+
+html, body { margin: 0; background: var(--bg); }
+
 body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+  font-family: var(--sans);
+  color: var(--t1);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
 }

@@ -1,8 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 
 const css = `
-  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap');
-
   /* ── Reset ── */
   .m, .m * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -31,21 +29,6 @@ const css = `
 
   /* ── Root ── */
   .m {
-    --bg:      #0d0f14;
-    --surf:    #151820;
-    --surf2:   #1c202c;
-    --surf3:   #232738;
-    --bdr:     rgba(255,255,255,0.06);
-    --bdr2:    rgba(255,255,255,0.13);
-    --accent:  #6c8fff;
-    --accent2: #a78bfa;
-    --green:   #34d399;
-    --red:     #f87171;
-    --t1:      rgba(255,255,255,0.93);
-    --t2:      rgba(255,255,255,0.50);
-    --t3:      rgba(255,255,255,0.22);
-    --sans:    'Plus Jakarta Sans', system-ui, sans-serif;
-
     font-family: var(--sans);
     background: var(--bg);
     color: var(--t1);
@@ -78,9 +61,11 @@ const css = `
   }
   .m-logo-icon {
     width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
-    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    background: linear-gradient(135deg, var(--gold), var(--gold2));
     display: flex; align-items: center; justify-content: center;
   }
+  .m-logo-icon svg { fill: var(--gold-ink); }
+  .m-logo span { font-family: var(--serif); font-weight: 600; font-size: 16px; }
   .m-top-mid { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .m-pill {
     display: flex; align-items: center; gap: 5px;
@@ -89,8 +74,8 @@ const css = `
     font-size: 11px; font-weight: 600; color: var(--t2);
     white-space: nowrap;
   }
-  .m-pill.live { border-color: rgba(52,211,153,0.4); background: rgba(52,211,153,0.08); color: var(--green); }
-  .m-pill.onair { border-color: rgba(248,113,113,0.45); background: rgba(248,113,113,0.1); color: var(--red); }
+  .m-pill.live { border-color: rgba(147,197,140,0.4); background: rgba(147,197,140,0.08); color: var(--green); }
+  .m-pill.onair { border-color: rgba(232,138,119,0.45); background: rgba(232,138,119,0.1); color: var(--red); }
   .m-pill-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: blink 1.6s ease-in-out infinite; }
   .m-clock { font-size: 12px; font-weight: 500; color: var(--t2); white-space: nowrap; }
   .m-user { display: flex; align-items: center; gap: 10px; }
@@ -149,7 +134,7 @@ const css = `
     -webkit-appearance: none;
   }
   .m-input::placeholder { color: var(--t3); }
-  .m-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(108,143,255,0.12); }
+  .m-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(231,185,128,0.12); }
 
   .m-btn {
     display: flex; align-items: center; gap: 6px;
@@ -162,13 +147,13 @@ const css = `
   .m-btn:active { opacity: 0.75; transform: scale(0.97); }
   .m-btn:disabled { opacity: 0.3; pointer-events: none; }
   @media (hover: hover) {
-    .m-btn:hover:not(:disabled) { background: var(--surf3); border-color: rgba(255,255,255,0.2); }
+    .m-btn:hover:not(:disabled) { background: var(--surf3); border-color: rgba(245,237,227,0.2); }
   }
-  .m-btn.cam  { background: rgba(108,143,255,0.1); border-color: rgba(108,143,255,0.35); color: var(--accent); }
-  .m-btn.join { background: rgba(52,211,153,0.1);  border-color: rgba(52,211,153,0.35);  color: var(--green); }
-  .m-btn.lv   { background: rgba(248,113,113,0.1); border-color: rgba(248,113,113,0.35); color: var(--red); }
-  .m-btn.golive { background: rgba(248,113,113,0.12); border-color: rgba(248,113,113,0.4); color: var(--red); }
-  .m-btn.watch  { background: rgba(167,139,250,0.1); border-color: rgba(167,139,250,0.35); color: var(--accent2); text-decoration: none; }
+  .m-btn.cam  { background: rgba(231,185,128,0.1); border-color: rgba(231,185,128,0.35); color: var(--accent); }
+  .m-btn.join { background: rgba(147,197,140,0.1);  border-color: rgba(147,197,140,0.35);  color: var(--green); }
+  .m-btn.lv   { background: rgba(232,138,119,0.1); border-color: rgba(232,138,119,0.35); color: var(--red); }
+  .m-btn.golive { background: rgba(232,138,119,0.12); border-color: rgba(232,138,119,0.4); color: var(--red); }
+  .m-btn.watch  { background: rgba(215,147,85,0.1); border-color: rgba(215,147,85,0.35); color: var(--accent2); text-decoration: none; }
 
   /* ── STAGE ── */
   .m-stage {
@@ -203,7 +188,7 @@ const css = `
   .m-spot-name {
     position: absolute; bottom: 14px; left: 14px; z-index: 3;
     display: flex; align-items: center; gap: 7px;
-    font-size: 13px; font-weight: 600; color: rgba(255,255,255,0.9);
+    font-size: 13px; font-weight: 600; color: rgba(245,237,227,0.9);
     text-shadow: 0 1px 4px rgba(0,0,0,0.5);
   }
   .m-ndot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: blink 1.6s ease-in-out infinite; }
@@ -211,7 +196,7 @@ const css = `
     position: absolute; top: 12px; left: 12px; z-index: 3;
     font-size: 10px; font-weight: 600; letter-spacing: 0.05em;
     padding: 3px 9px; border-radius: 6px;
-    background: rgba(108,143,255,0.18); border: 1px solid rgba(108,143,255,0.38); color: var(--accent);
+    background: rgba(231,185,128,0.18); border: 1px solid rgba(231,185,128,0.38); color: var(--accent);
   }
   .m-spot-empty {
     position: absolute; inset: 0;
@@ -231,7 +216,7 @@ const css = `
     aspect-ratio: 16 / 9;
     bottom: 12px; right: 12px; z-index: 5;
     border-radius: 10px; overflow: hidden;
-    border: 2px solid rgba(108,143,255,0.5);
+    border: 2px solid rgba(231,185,128,0.5);
     background: var(--surf2);
     /* GPU layer – prevents tearing on scroll/resize */
     transform: translateZ(0);
@@ -249,7 +234,7 @@ const css = `
   .m-pip-lbl {
     position: absolute; bottom: 0; left: 0; right: 0; z-index: 2;
     padding: 4px 7px; font-size: 9px; font-weight: 600;
-    color: rgba(255,255,255,0.8);
+    color: rgba(245,237,227,0.8);
     background: linear-gradient(to top, rgba(0,0,0,0.65), transparent);
   }
   .m-pip-off {
@@ -294,7 +279,7 @@ const css = `
   .m-thumb-meta {
     position: absolute; bottom: 0; left: 0; right: 0; z-index: 2;
     padding: 4px 7px; font-size: 9px; font-weight: 600;
-    color: rgba(255,255,255,0.8);
+    color: rgba(245,237,227,0.8);
     background: linear-gradient(to top, rgba(0,0,0,0.65), transparent);
     display: flex; align-items: center; justify-content: space-between;
   }
@@ -325,8 +310,8 @@ const css = `
     .m-ctrl:hover { background: var(--surf3); color: var(--t1); }
   }
   .m-ctrl svg { width: 18px; height: 18px; flex-shrink: 0; }
-  .m-ctrl.off { background: rgba(248,113,113,0.1); border-color: rgba(248,113,113,0.3); color: var(--red); }
-  .m-ctrl.end { background: rgba(248,113,113,0.1); border-color: rgba(248,113,113,0.35); color: var(--red); }
+  .m-ctrl.off { background: rgba(232,138,119,0.1); border-color: rgba(232,138,119,0.3); color: var(--red); }
+  .m-ctrl.end { background: rgba(232,138,119,0.1); border-color: rgba(232,138,119,0.35); color: var(--red); }
   .m-sep { width: 1px; height: 24px; background: var(--bdr); flex-shrink: 0; margin: 0 2px; }
   .m-pcount { font-size: 11px; font-weight: 600; color: var(--t3); margin-left: 4px; white-space: nowrap; }
 
@@ -419,15 +404,15 @@ const css = `
   }
   .m-chat-input:focus { border-color: var(--accent); }
   .m-chat-send {
-    flex-shrink: 0; padding: 8px 14px; border-radius: 9px; border: 1px solid rgba(108,143,255,0.35);
-    background: rgba(108,143,255,0.1); color: var(--accent);
+    flex-shrink: 0; padding: 8px 14px; border-radius: 9px; border: 1px solid rgba(231,185,128,0.35);
+    background: rgba(231,185,128,0.1); color: var(--accent);
     font-family: var(--sans); font-size: 13px; font-weight: 600; cursor: pointer;
   }
   .m-chat-send:disabled { opacity: 0.3; pointer-events: none; }
   .m-person { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 500; }
   .m-person-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
   .m-person-you { font-size: 10px; color: var(--t3); }
-  .m-ctrl.active { background: rgba(108,143,255,0.12); border-color: rgba(108,143,255,0.4); color: var(--accent); }
+  .m-ctrl.active { background: rgba(231,185,128,0.12); border-color: rgba(231,185,128,0.4); color: var(--accent); }
   .m-ctrl { position: relative; }
   .m-ctrl-badge {
     position: absolute; top: -4px; right: -4px;
@@ -463,8 +448,8 @@ const css = `
 
     /* On-air glow breathes while broadcasting */
     @keyframes onairGlow {
-      0%,100% { box-shadow: 0 0 0 0 rgba(248,113,113,0.0); }
-      50%     { box-shadow: 0 0 18px 2px rgba(248,113,113,0.35); }
+      0%,100% { box-shadow: 0 0 0 0 rgba(232,138,119,0.0); }
+      50%     { box-shadow: 0 0 18px 2px rgba(232,138,119,0.35); }
     }
     .m-pill.onair { animation: onairGlow 2.4s ease-in-out infinite; }
 
